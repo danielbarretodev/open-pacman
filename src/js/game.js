@@ -13,6 +13,12 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
 
+// Constantes de personalidad de los fantasmas.
+const PINKY_AHEAD = 4;
+const INKY_AHEAD = 2;
+const CLYDE_RADIUS = 8;
+const CLYDE_CORNER = { x: 0, y: 30 }; // esquina inferior-izquierda
+
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
 function createGame() {
@@ -42,6 +48,7 @@ function createGame() {
       dir: 'up',
       speed: GHOST_SPEED,
       kind: g.kind,
+      state: 'exiting',
     } ) ),
   };
 }
@@ -110,35 +117,56 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Objetivo (tile) al que apunta cada fantasma segun su personalidad.
+function targetFor( game, g ) {
+  const p = game.pacman;
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+  const pd = DIRS[ p.dir ] || { x: 0, y: 0 };
+
+  if ( g.kind === 'pinky' ) {
+    return { x: px + pd.x * PINKY_AHEAD, y: py + pd.y * PINKY_AHEAD };
+  }
+  if ( g.kind === 'inky' ) {
+    const pivot = { x: px + pd.x * INKY_AHEAD, y: py + pd.y * INKY_AHEAD };
+    const blinky = game.ghosts.find( ( o ) => o.kind === 'blinky' ) || g;
+    const bx = Math.round( blinky.x );
+    const by = Math.round( blinky.y );
+    return { x: 2 * pivot.x - bx, y: 2 * pivot.y - by };
+  }
+  if ( g.kind === 'clyde' ) {
+    const dist =
+      Math.abs( Math.round( g.x ) - px ) + Math.abs( Math.round( g.y ) - py );
+    if ( dist > CLYDE_RADIUS ) return { x: px, y: py };
+    return { x: CLYDE_CORNER.x, y: CLYDE_CORNER.y };
+  }
+  // blinky: persecucion directa al tile actual de Pac-Man.
+  return { x: px, y: py };
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
-  const p = game.pacman;
 
   const options = Object.keys( DIRS ).filter(
     ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
   );
   // Sin salida (callejon): permitir el giro de 180.
-  const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
+  const choices = options.length ? options : [ OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+  const target = targetFor( game, g );
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const nx = Math.round( g.x ) + d.x;
+    const ny = Math.round( g.y ) + d.y;
+    const dist = Math.abs( nx - target.x ) + Math.abs( ny - target.y );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = dir;
     }
-    g.dir = best;
-  } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
   }
+  g.dir = best;
 }
 
 function moveGhost( game, g ) {
@@ -148,8 +176,19 @@ function moveGhost( game, g ) {
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
-    decideGhost( game, g );
-    if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+    if ( g.state === 'exiting' ) {
+      // Salir de la pen subiendo por su columna hasta PEN_EXIT_ROW.
+      g.dir = 'up';
+      if ( g.y <= PEN_EXIT_ROW ) {
+        g.y = PEN_EXIT_ROW;
+        g.state = 'active';
+        decideGhost( game, g );
+        if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+      }
+    } else {
+      decideGhost( game, g );
+      if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+    }
   }
 
   const d = DIRS[ g.dir ];
@@ -168,6 +207,7 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.state = 'exiting';
   } );
 }
 
