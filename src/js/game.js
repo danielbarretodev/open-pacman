@@ -42,6 +42,7 @@ function createGame() {
       dir: 'up',
       speed: GHOST_SPEED,
       kind: g.kind,
+      state: 'exiting',
     } ) ),
   };
 }
@@ -148,8 +149,19 @@ function moveGhost( game, g ) {
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
-    decideGhost( game, g );
-    if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+    if ( g.state === 'exiting' ) {
+      // Salir de la pen subiendo por su columna hasta PEN_EXIT_ROW.
+      g.dir = 'up';
+      if ( g.y <= PEN_EXIT_ROW ) {
+        g.y = PEN_EXIT_ROW;
+        g.state = 'active';
+        decideGhost( game, g );
+        if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+      }
+    } else {
+      decideGhost( game, g );
+      if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+    }
   }
 
   const d = DIRS[ g.dir ];
@@ -168,6 +180,7 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.state = 'exiting';
   } );
 }
 

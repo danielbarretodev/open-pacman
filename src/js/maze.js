@@ -52,11 +52,15 @@ const MAZE = MAZE_STR.map( ( row ) => row.split( '' ).map( parseTile ) );
 const TUNNEL_ROW = 14;
 const PACMAN_START = { x: 13, y: 23 };
 const GHOST_STARTS = [
-  { x: 13, y: 14, kind: 'hunter' }, // dentro de la pen
-  { x: 14, y: 14, kind: 'random' }, // dentro de la pen
+  { x: 13, y: 13, kind: 'blinky' }, // rojo, persecucion directa
+  { x: 14, y: 13, kind: 'pinky' },  // rosa, emboscada
+  { x: 13, y: 15, kind: 'inky' },   // cian, flanqueo
+  { x: 14, y: 15, kind: 'clyde' },  // naranja, erratico
 ];
+const PEN_EXIT_ROW = 11; // fila sobre la puerta; alli el fantasma queda "activo"
 
 window.MAZE = MAZE;
 window.TUNNEL_ROW = TUNNEL_ROW;
 window.PACMAN_START = PACMAN_START;
 window.GHOST_STARTS = GHOST_STARTS;
+window.PEN_EXIT_ROW = PEN_EXIT_ROW;
